@@ -6,6 +6,7 @@ tap "kreuzwerker/taps"
 tap "lindell/multi-gitter"
 tap "oldjob/zenpie", "git@github.com:oldjob/zenpie.git"
 
+brew "aichat"
 brew "adns"
 brew "aom"
 brew "asdf"
