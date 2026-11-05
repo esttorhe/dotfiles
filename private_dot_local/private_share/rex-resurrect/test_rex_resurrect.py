@@ -154,14 +154,34 @@ def test_restore_skips_sessions_that_already_exist(label, tmp_path):
 
 
 def wait_for_foreground(session_id, block_id, name, timeout=15):
-    """The block's foreground process once it is name, or the last one seen."""
+    """The program in front in the block once it is name, or the last one seen."""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        process = rr.block_call(session_id, block_id, "process")
-        if (process.get("foreground") or {}).get("name") == name:
+        found = rr.resolve_foreground(rr.block_call(session_id, block_id, "process"))
+        if found.get("name") == name:
             break
         time.sleep(0.5)
-    return process
+    return found
+
+
+def process_cwd(pid):
+    """The working directory of the shell that started a live process, as lsof reports it.
+    The shell's, because programs such as top run setuid root and lsof can't read theirs."""
+    parent = subprocess.run(
+        ["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    out = subprocess.run(
+        ["lsof", "-a", "-p", parent, "-d", "cwd", "-Fn"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    return next((line[1:] for line in out.splitlines() if line.startswith("n")), None)
+
+
+def type_command(session_id, block_id, command):
+    rr.rex("send", "-s", session_id, "-b", block_id, command, json_output=False)
+    rr.rex("send-key", "-s", session_id, "-b", block_id, "enter", json_output=False)
 
 
 def test_restore_relaunches_programs_in_blocks_rex_kept(label, tmp_path):
@@ -175,17 +195,16 @@ def test_restore_relaunches_programs_in_blocks_rex_kept(label, tmp_path):
 
     assert result["skipped"] == [label]
     assert result["relaunched"] == [pane["block_id"]]
-    process = wait_for_foreground(session_id, pane["block_id"], "top")
-    assert process["foreground"]["name"] == "top"
-    assert process["ancestors"][0]["cwd"] == pane["cwd"]
+    found = wait_for_foreground(session_id, pane["block_id"], "top")
+    assert found["name"] == "top"
+    assert process_cwd(found["pid"]) == pane["cwd"]
 
 
 def test_restore_leaves_kept_blocks_that_are_already_busy(label, tmp_path):
     session_id, _ = make_split_session(label, tmp_path)
     snap = rr.snapshot_session(session_id)
     pane = rr.panes(snap["windows"][0]["layout"])[0]
-    rr.rex("send", "-s", session_id, "-b", pane["block_id"], "top", json_output=False)
-    rr.rex("send-key", "-s", session_id, "-b", pane["block_id"], "enter", json_output=False)
+    type_command(session_id, pane["block_id"], "top")
     wait_for_foreground(session_id, pane["block_id"], "top")
     pane["program"] = "nvim"
 
@@ -193,7 +212,7 @@ def test_restore_leaves_kept_blocks_that_are_already_busy(label, tmp_path):
 
     assert result["relaunched"] == []
     process = rr.block_call(session_id, pane["block_id"], "process")
-    assert process["foreground"]["name"] == "top"
+    assert rr.resolve_foreground(process)["name"] == "top"
 
 
 def test_restore_relaunches_a_known_program_in_its_directory(label, tmp_path):
@@ -214,14 +233,35 @@ def test_restore_relaunches_a_known_program_in_its_directory(label, tmp_path):
     block_id = rr.panes(rr.snapshot_session(restored_id)["windows"][0]["layout"])[0][
         "block_id"
     ]
-    deadline = time.time() + 15
-    while time.time() < deadline:
-        process = rr.block_call(restored_id, block_id, "process")
-        if (process.get("foreground") or {}).get("name") == "top":
-            break
-        time.sleep(0.5)
-    assert process["foreground"]["name"] == "top"
-    assert process["ancestors"][0]["cwd"] == str(work)
+    found = wait_for_foreground(restored_id, block_id, "top")
+    assert found["name"] == "top"
+    assert process_cwd(found["pid"]) == str(work)
+
+
+def test_snapshot_sees_a_program_behind_a_terminal_proxy(label, tmp_path):
+    """A proxy such as atuin's pty-proxy runs the program on a terminal of its own, so Rex
+    reports the proxy in front; script(1) puts top behind one the same way."""
+    session_id, _ = make_split_session(label, tmp_path)
+    pane = rr.panes(rr.snapshot_session(session_id)["windows"][0]["layout"])[0]
+    type_command(session_id, pane["block_id"], "script -q /dev/null top")
+    assert wait_for_foreground(session_id, pane["block_id"], "top")["name"] == "top"
+
+    snap = rr.snapshot_session(session_id)
+
+    assert rr.panes(snap["windows"][0]["layout"])[0]["program"] == "top"
+
+
+def test_restore_leaves_a_block_busy_behind_a_terminal_proxy(label, tmp_path):
+    session_id, _ = make_split_session(label, tmp_path)
+    snap = rr.snapshot_session(session_id)
+    pane = rr.panes(snap["windows"][0]["layout"])[0]
+    type_command(session_id, pane["block_id"], "script -q /dev/null top")
+    wait_for_foreground(session_id, pane["block_id"], "top")
+    pane["program"] = "nvim"
+
+    result = rr.restore({"version": 1, "sessions": [snap]})
+
+    assert result["relaunched"] == []
 
 
 def test_program_detection_uses_the_live_process_and_title():

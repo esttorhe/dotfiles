@@ -23,6 +23,8 @@ RESTORABLE = frozenset(
     ("nvim", "vim", "vi", "lazygit", "yazi", "htop", "btop", "top", "claude")
 )
 DEFAULT_KEEP = 50
+# What a pane shows while it waits at a prompt.
+SHELLS = frozenset(("fish", "zsh", "bash", "sh", "login"))
 
 
 class RexError(RuntimeError):
@@ -106,10 +108,75 @@ def claude_session_id(pid):
         return None
 
 
+def process_table():
+    """Every process by pid: its parent, process group, its terminal's foreground group,
+    terminal and command name."""
+    out = subprocess.run(
+        ["ps", "-Ao", "pid=,ppid=,pgid=,tpgid=,tty=,comm="],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    table = {}
+    for line in out.splitlines():
+        fields = line.split(None, 5)
+        if len(fields) < 6:
+            continue
+        pid, ppid, pgid, tpgid, tty, comm = fields
+        table[int(pid)] = {
+            "pid": int(pid),
+            "ppid": int(ppid),
+            "pgid": int(pgid),
+            "tpgid": int(tpgid),
+            "tty": tty,
+            "name": os.path.basename(comm),
+        }
+    return table
+
+
+def inner_foreground(proc, table):
+    """The process in front on a terminal that a descendant of proc runs on, when that
+    terminal isn't proc's own; None when proc runs everything on its own terminal."""
+    queue = [p for p in table.values() if p["ppid"] == proc["pid"]]
+    while queue:
+        child = queue.pop(0)
+        if child["tty"] not in (proc["tty"], "??"):
+            for candidate in table.values():
+                if (
+                    candidate["tty"] == child["tty"]
+                    and candidate["pid"] == candidate["pgid"] == candidate["tpgid"]
+                ):
+                    return candidate
+            return None
+        queue.extend(p for p in table.values() if p["ppid"] == child["pid"])
+    return None
+
+
+def resolve_foreground(process, table=None):
+    """The program a pane runs. A terminal proxy, such as atuin's pty-proxy, runs the shell on
+    a terminal of its own, so Rex reports the proxy (or login) in front; follow each inner
+    terminal to the process in front there."""
+    foreground = (process or {}).get("foreground") or {}
+    pid = foreground.get("pid")
+    if pid is None:
+        return foreground
+    table = table if table is not None else process_table()
+    current = table.get(pid)
+    if current is None:
+        return foreground
+    seen = {current["pid"]}
+    while True:
+        inner = inner_foreground(current, table)
+        if inner is None or inner["pid"] in seen:
+            return {"pid": current["pid"], "name": current["name"]}
+        seen.add(inner["pid"])
+        current = inner
+
+
 def program_for(process, title):
     """The restorable program in the foreground, and the Claude session to resume: its exact
     id when the running instance reports one, else the session name its title shows."""
-    foreground = (process or {}).get("foreground") or {}
+    foreground = resolve_foreground(process)
     name = foreground.get("name")
     if name not in RESTORABLE:
         return None
@@ -256,9 +323,9 @@ def launch(session_id, block_id, pane, start):
 
 
 def is_idle_shell(process):
-    """A shell waiting at its prompt: nothing runs under it, so only login sits above it."""
-    ancestors = (process or {}).get("ancestors") or []
-    return all(proc.get("name") == "login" for proc in ancestors)
+    """A shell waiting at its prompt: the program in front, past any terminal proxy, is the
+    shell itself."""
+    return resolve_foreground(process).get("name") in SHELLS
 
 
 def relaunch_kept(session_id, session, start):
