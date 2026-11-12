@@ -1,14 +1,14 @@
 # ABOUTME: Third-party files chezmoi downloads into the home directory.
 # ABOUTME: Each is pinned to a reviewed commit, so upstream changes never arrive unread.
 
-# rex-opener: open URLs and files from a Rex pane's output (loaded from Rex's init.lua).
+# rex-fzf-url: fuzzy-pick a URL from a Rex pane's scrollback to open or copy (loaded from Rex's init.lua).
 # Reviewed at this commit; to update, read the new diff, then change the commit below.
-[".config/rex/plugins/rex-opener"]
+[".config/rex/plugins/rex-fzf-url"]
     type = "archive"
-    url = "https://github.com/shaheislam/rex-opener/archive/72adf347ea9b51bca83c80c7d2e68bff1a23ea70.tar.gz"
+    url = "https://github.com/devert/rex-fzf-url/archive/4f47c197ef6aaa63e4a9f5c73aa7a8474604ce0a.tar.gz"
     exact = true
     stripComponents = 1
-    exclude = ["*/assets", "*/assets/**"]
+    exclude = ["*/demo", "*/demo/**", "*/docs", "*/docs/**", "*/test", "*/test/**"]
 
 # rex-worktrunk: worktree switch / create / remove pickers driven by worktrunk (wt).
 # Reviewed at this commit; to update, read the new diff, then change the commit below.

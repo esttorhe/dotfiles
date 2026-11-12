@@ -199,14 +199,11 @@ rex.bind(P .. "shift+f", "toggle_float")
 rex.bind(P .. "m", "pane.minimize_floating")
 rex.bind(P .. "shift+m", "restore_floating")
 
--- rex-opener (installed by chezmoi from .chezmoiexternal.toml): open a URL or file
--- found in the focused pane's output. It needs Python 3.10+, so Homebrew comes
--- before mise, whose default python3 is older; ~/.local/bin holds the rex CLI.
-dofile(home .. "/.config/rex/plugins/rex-opener/init.lua")({
-  path = home .. "/.local/bin:/opt/homebrew/bin:" .. home
-    .. "/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-})
-rex.bind(P .. "o", "rex_opener_open")
+-- rex-fzf-url (installed by chezmoi from .chezmoiexternal.toml): fuzzy-pick a URL
+-- from the focused pane's scrollback in a floating fzf pane. Enter opens it,
+-- Ctrl-Y copies it, Tab selects several. Needs fzf on the login shell's PATH.
+dofile(home .. "/.config/rex/plugins/rex-fzf-url/init.lua").setup{}
+rex.bind(P .. "o", "fzf_url")
 
 -- rex-worktrunk (installed by chezmoi from .chezmoiexternal.toml): fzf pickers to
 -- switch to, create or remove a git worktree of the focused pane's repo, with a
