@@ -95,6 +95,14 @@ def panes(node):
     return [node["pane"]]
 
 
+def window_panes(window):
+    """Every pane in a saved tab: the tiled layout's, then each floating layer's."""
+    found = panes(window["layout"])
+    for layer in window.get("floating", []):
+        found += panes(layer["layout"])
+    return found
+
+
 def claude_session_id(pid):
     """The conversation a running Claude instance has open, from the sessions/<pid>.json file
     Claude Code keeps for each process; None when the file is missing or unreadable."""
@@ -242,16 +250,27 @@ def snapshot_session(session_id):
     view = api("session.view", {"session_id": session_id})
     windows = []
     for window in view["windows"]:
-        # Floating layers are left out: only the tiled layout is rebuilt.
         tiled = [layer for layer in window["layers"] if layer.get("kind") == "tiled"]
         if not tiled:
             continue
-        blocks = {b["block_id"]: b for b in tiled[0]["blocks"]}
+        blocks = {b["block_id"]: b for layer in window["layers"] for b in layer["blocks"]}
+        # Floating panes, back to front as Rex lists them, with where they sit and
+        # whether they are minimized.
+        floating = [
+            {
+                "bounds": layer["bounds"],
+                "state": layer.get("state") or "normal",
+                "layout": snapshot_layout(session_id, layer["layout"], blocks),
+            }
+            for layer in window["layers"]
+            if layer.get("kind") == "floating"
+        ]
         windows.append(
             {
                 "label": window.get("label") or "",
                 "active": window["window_id"] == view.get("active_window_id"),
                 "layout": snapshot_layout(session_id, tiled[0]["layout"], blocks),
+                "floating": floating,
             }
         )
     return {"label": view["label"], "windows": windows}
@@ -262,7 +281,7 @@ def is_idle_home_shell(session):
     the app opens on start. Saving those would bring back one more after every restart."""
     if len(session["windows"]) != 1:
         return False
-    found = panes(session["windows"][0]["layout"])
+    found = window_panes(session["windows"][0])
     return (
         len(found) == 1
         and not found[0]["program"]
@@ -333,7 +352,7 @@ def relaunch_kept(session_id, session, start):
     Start each saved program again in its kept block, if that block is idle at a prompt."""
     relaunched = []
     for window in session["windows"]:
-        for pane in panes(window["layout"]):
+        for pane in window_panes(window):
             block_id = pane.get("block_id")
             if not pane.get("program") or not block_id:
                 continue
@@ -346,6 +365,28 @@ def relaunch_kept(session_id, session, start):
             launch(session_id, block_id, pane, start)
             relaunched.append(block_id)
     return relaunched
+
+
+def restore_floating(session_id, window_id, layer, start):
+    """Open a saved floating pane over its tab again, start its programs, and minimize it
+    if it was."""
+    made = api(
+        "session.new_layer",
+        {
+            "session_id": session_id,
+            "window_id": window_id,
+            "bounds": layer["bounds"],
+            "layout": create_layout(layer["layout"]),
+        },
+    )
+    for pane, block_id in zip(panes(layer["layout"]), made["block_ids"]):
+        if pane.get("program"):
+            launch(session_id, block_id, pane, start)
+    if layer.get("state") == "minimized":
+        api(
+            "session.set_layer_state",
+            {"session_id": session_id, "layer_id": made["layer_id"], "state": "minimized"},
+        )
 
 
 def restore(snapshot, start=True):
@@ -378,6 +419,8 @@ def restore(snapshot, start=True):
             for pane, block_id in zip(panes(window["layout"]), made["block_ids"]):
                 if pane.get("program"):
                     launch(session_id, block_id, pane, start)
+            for layer in window.get("floating", []):
+                restore_floating(session_id, made["window_id"], layer, start)
             if window.get("active"):
                 api(
                     "session.focus_window",

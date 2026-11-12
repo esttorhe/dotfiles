@@ -94,7 +94,7 @@ def wait_for_shells(session_id, timeout=15):
         panes = [
             p
             for w in rr.snapshot_session(session_id)["windows"]
-            for p in rr.panes(w["layout"])
+            for p in rr.window_panes(w)
         ]
         if all(p["cwd"] for p in panes):
             return
@@ -262,6 +262,104 @@ def test_restore_leaves_a_block_busy_behind_a_terminal_proxy(label, tmp_path):
     result = rr.restore({"version": 1, "sessions": [snap]})
 
     assert result["relaunched"] == []
+
+
+FLOAT_BOUNDS = [0.45, 0.06, 0.52, 0.82]
+
+
+def add_floating(session_id, cwd, label, minimized=False):
+    """A floating pane over the session's first tab, like the ones rex-run opens."""
+    window_id = rr.api("session.view", {"session_id": session_id})["windows"][0][
+        "window_id"
+    ]
+    made = rr.api(
+        "session.new_layer",
+        {
+            "session_id": session_id,
+            "window_id": window_id,
+            "bounds": FLOAT_BOUNDS,
+            "layout": {
+                "block": {"flavor": SHELL, "label": label, "options": {"cwd": cwd}}
+            },
+        },
+    )
+    if minimized:
+        rr.api(
+            "session.set_layer_state",
+            {"session_id": session_id, "layer_id": made["layer_id"], "state": "minimized"},
+        )
+    wait_for_shells(session_id)
+    return made["block_ids"][0]
+
+
+def floating_layers(session_id):
+    """Each tab's floating layers as Rex reports them, keyed by tab label."""
+    view = rr.api("session.view", {"session_id": session_id})
+    return {
+        w.get("label") or "": [l for l in w["layers"] if l.get("kind") == "floating"]
+        for w in view["windows"]
+    }
+
+
+def test_snapshot_captures_floating_panes(label, tmp_path):
+    session_id, _ = make_split_session(label, tmp_path)
+    worker = tmp_path / "worker"
+    worker.mkdir()
+    block_id = add_floating(session_id, str(worker), "worker", minimized=True)
+
+    snap = rr.snapshot_session(session_id)
+
+    [layer] = snap["windows"][0]["floating"]
+    assert [round(n, 2) for n in layer["bounds"]] == FLOAT_BOUNDS
+    assert layer["state"] == "minimized"
+    [pane] = rr.panes(layer["layout"])
+    assert (pane["block_id"], pane["label"], pane["cwd"]) == (
+        block_id,
+        "worker",
+        str(worker),
+    )
+    assert snap["windows"][1]["floating"] == []
+
+
+def test_restore_relaunches_programs_in_floating_blocks_rex_kept(label, tmp_path):
+    """Floating panes survive a server restart like tiled ones, without their programs."""
+    session_id, _ = make_split_session(label, tmp_path)
+    worker = tmp_path / "worker"
+    worker.mkdir()
+    block_id = add_floating(session_id, str(worker), "worker")
+    snap = rr.snapshot_session(session_id)
+    rr.panes(snap["windows"][0]["floating"][0]["layout"])[0]["program"] = "top"
+
+    result = rr.restore({"version": 1, "sessions": [snap]})
+
+    assert result["relaunched"] == [block_id]
+    found = wait_for_foreground(session_id, block_id, "top")
+    assert found["name"] == "top"
+    assert process_cwd(found["pid"]) == str(worker)
+
+
+def test_restore_rebuilds_floating_panes_with_their_programs(label, tmp_path):
+    session_id, _ = make_split_session(label, tmp_path)
+    worker = tmp_path / "worker"
+    worker.mkdir()
+    add_floating(session_id, str(worker), "worker", minimized=True)
+    before = rr.snapshot_session(session_id)
+    rr.panes(before["windows"][0]["floating"][0]["layout"])[0]["program"] = "top"
+    rr.rex("kill", session_id, json_output=False)
+
+    result = rr.restore({"version": 1, "sessions": [before]})
+
+    assert result["restored"] == [label]
+    restored_id = rr.session_id_for_label(label)
+    [layer] = floating_layers(restored_id)["editor"]
+    assert [round(n, 2) for n in layer["bounds"]] == FLOAT_BOUNDS
+    assert layer["state"] == "minimized"
+    [block] = layer["blocks"]
+    assert block["label"] == "worker"
+    found = wait_for_foreground(restored_id, block["block_id"], "top")
+    assert found["name"] == "top"
+    assert process_cwd(found["pid"]) == str(worker)
+    assert floating_layers(restored_id)["logs"] == []
 
 
 def test_program_detection_uses_the_live_process_and_title():
