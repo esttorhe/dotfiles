@@ -17,3 +17,14 @@
     url = "https://github.com/haxybaxy/rex-worktrunk/archive/024d12f2c152a0fbe46b2683e6c19873009b25f9.tar.gz"
     exact = true
     stripComponents = 1
+
+# lightpanda: headless browser that runs JavaScript, for agents that need a page's rendered content
+# (`lightpanda fetch --dump markdown URL`, or the `lightpanda mcp` server). The Homebrew tap ships
+# the same release binary; it is fetched here directly, pinned to a release and its checksum.
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+[".local/bin/lightpanda"]
+    type = "file"
+    url = "https://github.com/lightpanda-io/browser/releases/download/1.0.4/lightpanda-aarch64-macos"
+    checksum.sha256 = "83b0ba5ae31086b675fb3ba50644bda075a13bebabe46dc5f7543952bc41ae46"
+    executable = true
+{{- end }}

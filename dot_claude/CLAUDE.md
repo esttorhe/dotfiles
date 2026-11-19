@@ -211,6 +211,11 @@ When `REX_SESSION` and `REX_BLOCK` are set, you are in a Rex pane and Esteban ca
 - Outside Rex (no `REX_SESSION`), run commands as usual.
 - Name your tab, never the session. Sessions are Esteban's (one per project); don't run `rex session rename`, even if a Rex hook or skill says to. When the first request that identifies the work arrives, rename the tab your pane is in to two to four lowercase words joined by hyphens that name the task, such as `fix-login-redirect`: `rex window rename -s "$REX_SESSION" "$(rex block inspect "$REX_BLOCK" --json | jq -r .block.window_id)" <label>`. Keep a tab name that already describes the same work, and rename again when the task changes.
 
+# Reading web pages
+
+- For pages that render their content with JavaScript (SPAs, dashboards, docs sites that come back empty or as a loading shell from WebFetch or curl), use Lightpanda, a headless browser that runs the page's JavaScript: `lightpanda fetch --dump markdown <url>` in the shell, or the `lightpanda` MCP server's tools. Add `--wait-selector <css>` or `--wait-ms <ms>` when content loads late.
+- Lightpanda has no logins or cookies. Pages behind auth still go through a connector, a CLI, or Esteban's browser.
+
 # NEVER GUESS — ALWAYS VERIFY
 
 - NEVER guess API response shapes, endpoint paths, library APIs, or framework behavior
