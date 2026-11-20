@@ -29,7 +29,13 @@ function render --on-signal WINCH
 end
 
 set -l last ''
+set -l ticks 0
 while true
+    # Every 10 seconds, drop plans whose Claude has gone; the last one closes this pane.
+    set ticks (math $ticks + 1)
+    if test (math $ticks % 10) -eq 1
+        $HOME/.local/bin/agent-plan sweep $dir
+    end
     set -l current (stat -f '%N %m' $dir/*.md 2>/dev/null | string join ' ')
     if test "$current" != "$last"
         set last $current

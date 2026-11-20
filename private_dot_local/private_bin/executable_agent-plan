@@ -1,6 +1,6 @@
 #!/usr/bin/env fish
 # ABOUTME: Gives each Rex tab one minimized floating pane showing the plan of every Claude Code session in that tab.
-# ABOUTME: Claude Code hooks call it with the hook JSON on stdin: agent-plan hook SessionStart|SessionEnd|UserPromptSubmit|Stop
+# ABOUTME: Claude Code hooks call it with the hook JSON on stdin: agent-plan hook SessionStart|SessionEnd|UserPromptSubmit|Stop; agent-plan sweep [DIR...]
 
 # Based on Noah Skelton's zsh agent-plan. Each Claude session keeps its own plan file in a
 # directory for the Rex tab it started in, so a tab's main Claude and the workers in its
@@ -8,7 +8,11 @@
 # sections in place, instead of appending a Log; the agent keeps the Notes section.
 #
 #   ~/.local/state/agent-plans/<rex tab>/<claude session>.md   plan files
-#   ~/.local/state/agent-plan/tab/<rex tab>.json                {block}: the tab's pane
+#   ~/.local/state/agent-plan/tab/<rex tab>.json                {block, session}: the tab's pane
+#   ~/.local/state/agent-plan/<claude session>.pid              the Claude process: pid and start time
+#
+# A plan is removed when its Claude ends. Claudes in closed panes never send SessionEnd, so
+# show-plan and SessionStart also sweep away plans whose Claude process is gone.
 
 set -g state_dir $HOME/.local/state/agent-plan
 set -g plan_root $HOME/.local/state/agent-plans
@@ -39,6 +43,38 @@ end
 
 function view
     rex api call -s $REX_SESSION session.view '{}'
+end
+
+# The Claude process running this hook: the nearest ancestor named claude.
+function claude_pid
+    set -l pid $fish_pid
+    while test -n "$pid"; and test "$pid" -gt 1
+        set -l name (ps -o comm= -p $pid | string trim)
+        if test (path basename -- "$name") = claude
+            echo $pid
+            return 0
+        end
+        set pid (ps -o ppid= -p $pid | string trim)
+    end
+    return 1
+end
+
+# Records the Claude session's process; its start time tells a reused pid apart.
+function remember_process --argument-names sid
+    set -l pid (claude_pid); or return 0
+    printf '%s %s\n' $pid (process_started $pid) >$state_dir/$sid.pid
+end
+
+function process_started --argument-names pid
+    ps -o lstart= -p $pid 2>/dev/null | string trim | string replace -ra ' +' ' '
+end
+
+# A session with no recorded process counts as running: its next prompt records it.
+function session_alive --argument-names sid
+    set -l file $state_dir/$sid.pid
+    test -f $file; or return 0
+    read -l pid started <$file
+    test "$(process_started $pid)" = "$started"
 end
 
 # The Rex tab the Claude session's pane is in, as a bare ID.
@@ -111,7 +147,7 @@ function ensure_pane --argument-names cwd tab
         rex api call -s $REX_SESSION session.set_layer_state \
             (jq -nc --arg l $layer '{layer_id: $l, state: "minimized"}') >/dev/null
         set -l block (view | jq -r --arg l $layer '.windows[].layers[] | select(.layer_id == $l) | .blocks[0].block_id')
-        jq -n --arg b $block '{block: $b}' >$state
+        jq -n --arg b $block --arg s $REX_SESSION '{block: $b, session: $s}' >$state
     end
     rmdir $lock
 end
@@ -140,45 +176,54 @@ function start --argument-names event
         set created 0
     end
     ensure_pane $cwd $tab
+    remember_process $sid
     if test $created -eq 0 -o $event = SessionStart
         emit_plan_context $event (plan_file $sid)
     end
     return $created
 end
 
-# Marks the Claude session's plan as ended, and closes the tab's pane when no Claude session
-# in the tab is still running.
-function finish
-    set -l sid (field .session_id)
-    if test -z "$sid"; or not in_rex
-        return 0
-    end
-    command rm -f $state_dir/$sid.prompts
+# Removes the Claude session's plan, and closes the tab's pane when no Claude session in
+# the tab is left.
+function end_session --argument-names sid
+    command rm -f $state_dir/$sid.prompts $state_dir/$sid.pid
     set -l plan (plan_file $sid)
     test -n "$plan"; or return 0
     set -l dir (path dirname $plan)
-    set -l tab (path basename $dir)
-    if test -f $plan
-        set -l tmp (mktemp $dir/.ended.XXXXXX)
-        awk -v stamp=(date '+%H:%M') 'NR == 3 && !/ended/ { $0 = $0 " · ended " stamp } { print }' $plan >$tmp
-        and command mv $tmp $plan
-        or command rm -f $tmp
-    end
-    for other in $dir/*.md
-        if not sed -n 3p $other | string match -q '*ended*'
-            return 0
-        end
-    end
-    set -l state (pane_state $tab)
+    command rm -f $plan
+    set -l left $dir/*.md
+    test (count $left) -eq 0; or return 0
+    set -l state (pane_state (path basename $dir))
+    set -l block
+    set -l session $REX_SESSION
     if test -f $state
-        set -l block (jq -r .block $state)
-        set -l layer (view | jq -r --arg b $block '.windows[].layers[] | select([.blocks[]?.block_id] | index($b)) | .layer_id' | head -1)
-        if test -n "$layer"
-            rex api call -s $REX_SESSION session.close_layer (jq -nc --arg l $layer '{layer_id: $l}') >/dev/null 2>&1
-        end
-        command rm -f $state
+        set block (jq -r '.block // empty' $state)
+        set -l saved (jq -r '.session // empty' $state)
+        test -n "$saved"; and set session $saved
     end
+    # Remove the state first: show-plan runs this sweep inside the pane it closes.
+    command rm -f $state
     command rm -rf $dir
+    if test -n "$block" -a -n "$session"
+        set -l layer (rex api call -s $session session.view '{}' 2>/dev/null |
+            jq -r --arg b $block '.windows[].layers[] | select([.blocks[]?.block_id] | index($b)) | .layer_id' | head -1)
+        if test -n "$layer"
+            rex api call -s $session session.close_layer (jq -nc --arg l $layer '{layer_id: $l}') >/dev/null 2>&1
+        end
+    end
+end
+
+function finish
+    set -l sid (field .session_id)
+    test -n "$sid"; and end_session $sid
+end
+
+# Ends the plans, in the given tab directories, of Claude sessions whose process is gone.
+function sweep
+    for plan in $argv/*.md
+        set -l sid (path basename $plan | path change-extension '')
+        session_alive $sid; or end_session $sid
+    end
 end
 
 function remind_plan
@@ -311,6 +356,14 @@ if test "$argv[1]" = summarize
     exit 0
 end
 
+if test "$argv[1]" = sweep
+    # show-plan passes its tab's directory; with none, every tab is swept.
+    set -l dirs $argv[2..]
+    test (count $dirs) -gt 0; or set dirs $plan_root/*
+    sweep $dirs
+    exit 0
+end
+
 if test "$argv[1]" != hook
     echo "usage: agent-plan hook EVENT" >&2
     exit 64
@@ -318,6 +371,7 @@ end
 set payload (cat | string collect)
 switch "$argv[2]"
     case SessionStart
+        sweep $plan_root/*
         start SessionStart
     case SessionEnd
         finish
