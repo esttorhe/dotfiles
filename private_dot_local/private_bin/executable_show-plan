@@ -1,0 +1,39 @@
+#!/usr/bin/env fish
+# ABOUTME: Shows the plan files of every Claude session in a Rex session as formatted Markdown in a Rex pane.
+# ABOUTME: Reprints them when a file changes or the pane is resized, into the normal screen so Rex scrollback works.
+
+set -g dir $argv[1]
+
+# Rex panes can start without mise on PATH.
+if not command -q uvx
+    set -gx PATH $HOME/.local/share/mise/shims $PATH
+end
+
+# Plan files, oldest Claude session first.
+function plans
+    stat -f '%B %N' $dir/*.md 2>/dev/null | sort -n | string replace -r '^\d+ ' ''
+end
+
+function render --on-signal WINCH
+    clear
+    set -l files (plans)
+    if test (count $files) -eq 0
+        echo "Waiting for plans in $dir"
+        return
+    end
+    for f in $files
+        cat $f
+        printf '\n---\n\n'
+    end | sed -e 's/^- \[x\] \(.*\)$/- ✅ \1/' -e 's/^- \[ \] /- ⬜ /' -e 's/^- \[?\] /- 👤 /' |
+        uvx --quiet --from rich-cli rich --markdown --force-terminal --width (tput cols) -
+end
+
+set -l last ''
+while true
+    set -l current (stat -f '%N %m' $dir/*.md 2>/dev/null | string join ' ')
+    if test "$current" != "$last"
+        set last $current
+        render
+    end
+    sleep 1
+end

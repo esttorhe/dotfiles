@@ -211,3 +211,94 @@ rex.bind(P .. "o", "fzf_url")
 dofile(home .. "/.config/rex/plugins/rex-worktrunk/init.lua").setup{ base = "@" }
 rex.bind(P .. "w", "worktree")
 rex.bind(P .. "d", "worktree_remove")
+
+-- Agent plan pane, opened by ~/.local/bin/agent-plan once per Rex tab; it shows the plan of every
+-- Claude session in the tab, including workers in its floating panes. alt+cmd+p brings the active
+-- tab's pane to the front, or minimizes it when it is already in front.
+-- Based on Noah Skelton's agent-plan installer.
+local agent_plan_columns = 52
+
+-- Floating panes are sized as fractions of the window, so the width is recomputed each time
+-- the pane is shown. The column count comes from a tiled pane: a floating pane no app has
+-- drawn yet reports the default 80 columns.
+local function agent_plan_window_columns(window)
+  local function leaf(node)
+    if type(node) ~= "table" then
+      return nil
+    end
+    if node.block_id and node.rect then
+      return node
+    end
+    for _, child in pairs(node) do
+      local found = leaf(child)
+      if found then
+        return found
+      end
+    end
+    return nil
+  end
+  for _, layer in ipairs(window.layers or {}) do
+    if layer.kind == "tiled" then
+      local node = leaf(layer.layout)
+      if node and node.rect[3] > 0 then
+        local size = rex.block.call("com.superlogical.terminal", "size", { block_id = node.block_id })
+        if size and size.owner and size.columns then
+          return size.columns / node.rect[3]
+        end
+      end
+    end
+  end
+  return nil
+end
+
+rex.action{
+  name = "toggle_agent_plan",
+  title = "Toggle Agent Plan Pane",
+  keywords = "plan notes checklist floating",
+  run = function(ctx)
+    local view, err = rex.session.view{}
+    if err ~= nil then
+      error(err, 0)
+    end
+    local window, target
+    for _, w in ipairs(view.windows or {}) do
+      if w.window_id == view.active_window_id then
+        window = w
+      end
+    end
+    if not window then
+      error("no active window", 0)
+    end
+    for _, layer in ipairs(window.layers or {}) do
+      for _, block in ipairs(layer.blocks or {}) do
+        if layer.kind == "floating" and block.label == "plan  ⌥⌘P" then
+          target = layer
+        end
+      end
+    end
+    if not target then
+      error("no plan pane in this tab yet: send a prompt to a Claude session here", 0)
+    end
+
+    local width = 0.40
+    local columns = agent_plan_window_columns(window)
+    if columns then
+      width = math.min(agent_plan_columns / columns, 0.96)
+    end
+    local bounds = { 0.98 - width, 0.04, width, 0.92 }
+    local top
+    for _, layer in ipairs(window.layers or {}) do
+      if layer.kind == "floating" and layer.state ~= "minimized" then
+        top = layer.layer_id
+      end
+    end
+    if target.state ~= "minimized" and target.layer_id == top then
+      rex.session.set_layer_state{ layer_id = target.layer_id, state = "minimized" }
+      return
+    end
+    rex.session.resize_layer{ layer_id = target.layer_id, bounds = { bounds[1], target.bounds[2], bounds[3], target.bounds[4] } }
+    rex.session.set_layer_state{ layer_id = target.layer_id, state = "normal", focus = true }
+  end,
+}
+
+rex.bind("alt+cmd+p", "toggle_agent_plan")

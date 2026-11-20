@@ -1,0 +1,331 @@
+#!/usr/bin/env fish
+# ABOUTME: Gives each Rex tab one minimized floating pane showing the plan of every Claude Code session in that tab.
+# ABOUTME: Claude Code hooks call it with the hook JSON on stdin: agent-plan hook SessionStart|SessionEnd|UserPromptSubmit|Stop
+
+# Based on Noah Skelton's zsh agent-plan. Each Claude session keeps its own plan file in a
+# directory for the Rex tab it started in, so a tab's main Claude and the workers in its
+# floating panes share one pane. After every turn Haiku rewrites the Summary and Checklist
+# sections in place, instead of appending a Log; the agent keeps the Notes section.
+#
+#   ~/.local/state/agent-plans/<rex tab>/<claude session>.md   plan files
+#   ~/.local/state/agent-plan/tab/<rex tab>.json                {block}: the tab's pane
+
+set -g state_dir $HOME/.local/state/agent-plan
+set -g plan_root $HOME/.local/state/agent-plans
+set -g summary_log $state_dir/summary-errors.log
+# The pane's starting size, as fractions of the window: x, y, width, height. The Rex key
+# resizes it to a fixed column width when shown.
+set -g bounds '[0.58,0.04,0.40,0.92]'
+set -g reminder_every 5
+
+# Hooks and Rex panes can start without mise on PATH.
+if not command -q jq
+    set -gx PATH $HOME/.local/share/mise/shims $PATH
+end
+
+mkdir -p $state_dir/tab $plan_root
+
+set -g payload ''
+
+function field
+    printf '%s' "$payload" | jq -r "$argv[1] // empty"
+end
+
+function in_rex
+    set -q REX_SESSION[1]; and test -n "$REX_SESSION"
+    and set -q REX_BLOCK[1]; and test -n "$REX_BLOCK"
+    and command -q rex
+end
+
+function view
+    rex api call -s $REX_SESSION session.view '{}'
+end
+
+# The Rex tab the Claude session's pane is in, as a bare ID.
+function tab_id
+    view | jq -r --arg b $REX_BLOCK '.windows[] | select([.layers[].blocks[]?.block_id] | index($b)) | .window_id' |
+        head -1 | string replace 'window:' ''
+end
+
+# The Claude session's plan file, in the directory of the tab it started in.
+function plan_file --argument-names sid
+    set -l found $plan_root/*/$sid.md
+    if test (count $found) -gt 0
+        echo $found[1]
+    end
+end
+
+function pane_state --argument-names tab
+    echo $state_dir/tab/$tab.json
+end
+
+function block_exists
+    view | jq -e --arg b $argv[1] '[.windows[].layers[].blocks[]?.block_id] | index($b)' >/dev/null
+end
+
+function emit_plan_context --argument-names event plan
+    jq -n --arg e $event --arg f $plan '{hookSpecificOutput: {hookEventName: $e,
+      additionalContext: ("Your plan file for this session is " + $f + ". Add decisions, findings and loose ends to its Notes section as you work; never edit its Summary or Checklist sections, a hook rewrites them.")}}'
+end
+
+# Creates this Claude session's plan file in its tab's directory. Returns 0 only when it created one.
+function create_plan --argument-names sid cwd tab
+    test -n "$(plan_file $sid)"; and return 1
+    mkdir -p $plan_root/$tab
+    set -l plan $plan_root/$tab/$sid.md
+    # Title: the pane's label, unless it is Rex's default, else the repository's name.
+    set -l where (view | jq -r --arg b $REX_BLOCK '
+        [.windows[].layers[].blocks[]? | select(.block_id == $b) | .label // ""]
+        | map(select(length > 0 and . != "shell")) | first // empty')
+    if test -z "$where"
+        set where (path basename $cwd)
+    end
+    printf '# %s\n\n`%s` · `%s` · started %s\n\n## Summary\n\n## Checklist\n\n## Notes\n' \
+        $where (string sub -l 8 -- $sid) $cwd (date '+%d %b %H:%M') >$plan
+    # Claude Code sources this file with bash before each Bash tool call.
+    if set -q CLAUDE_ENV_FILE[1]; and test -n "$CLAUDE_ENV_FILE"
+        echo "export AGENT_PLAN_FILE='$plan'" >>$CLAUDE_ENV_FILE
+    end
+    return 0
+end
+
+# Opens the tab's plan pane unless it is already open.
+function ensure_pane --argument-names cwd tab
+    set -l state (pane_state $tab)
+    if test -f $state; and block_exists (jq -r .block $state)
+        return 0
+    end
+    # Two Claude sessions starting together must not open two panes.
+    set -l lock $state_dir/tab/$tab.lock
+    mkdir $lock 2>/dev/null; or return 0
+
+    set -l window window:$tab
+    # Compact JSON: fish splits multi-line command output into separate arguments.
+    set -l args (jq -nc --arg w $window --arg l "plan  ⌥⌘P" --arg c $cwd --argjson b $bounds \
+        --arg cmd $HOME/.local/bin/show-plan --arg d $plan_root/$tab \
+        '{window_id: $w, bounds: $b, focus: false,
+          layout: {block: {flavor: "com.superlogical.terminal.shell", label: $l,
+                           options: {command: [$cmd, $d], cwd: $c, interactive: true}}}}')
+    set -l layer (rex api call -s $REX_SESSION session.new_layer "$args" | jq -r '.layer_id // empty')
+    if test -n "$layer"
+        rex api call -s $REX_SESSION session.set_layer_state \
+            (jq -nc --arg l $layer '{layer_id: $l, state: "minimized"}') >/dev/null
+        set -l block (view | jq -r --arg l $layer '.windows[].layers[] | select(.layer_id == $l) | .blocks[0].block_id')
+        jq -n --arg b $block '{block: $b}' >$state
+    end
+    rmdir $lock
+end
+
+# SessionStart for new Claude sessions; UserPromptSubmit for sessions that started before
+# the hooks existed, or whose pane was closed.
+function start --argument-names event
+    set -l sid (field .session_id)
+    set -l cwd (field .cwd)
+    if test -z "$sid" -o -z "$cwd"; or not in_rex
+        return 1
+    end
+    if not git -C $cwd rev-parse --git-dir >/dev/null 2>&1
+        return 1
+    end
+    set -l plan (plan_file $sid)
+    set -l tab
+    if test -n "$plan"
+        set tab (path basename (path dirname $plan))
+    else
+        set tab (tab_id)
+        test -n "$tab"; or return 1
+    end
+    set -l created 1
+    if create_plan $sid $cwd $tab
+        set created 0
+    end
+    ensure_pane $cwd $tab
+    if test $created -eq 0 -o $event = SessionStart
+        emit_plan_context $event (plan_file $sid)
+    end
+    return $created
+end
+
+# Marks the Claude session's plan as ended, and closes the tab's pane when no Claude session
+# in the tab is still running.
+function finish
+    set -l sid (field .session_id)
+    if test -z "$sid"; or not in_rex
+        return 0
+    end
+    command rm -f $state_dir/$sid.prompts
+    set -l plan (plan_file $sid)
+    test -n "$plan"; or return 0
+    set -l dir (path dirname $plan)
+    set -l tab (path basename $dir)
+    if test -f $plan
+        set -l tmp (mktemp $dir/.ended.XXXXXX)
+        awk -v stamp=(date '+%H:%M') 'NR == 3 && !/ended/ { $0 = $0 " · ended " stamp } { print }' $plan >$tmp
+        and command mv $tmp $plan
+        or command rm -f $tmp
+    end
+    for other in $dir/*.md
+        if not sed -n 3p $other | string match -q '*ended*'
+            return 0
+        end
+    end
+    set -l state (pane_state $tab)
+    if test -f $state
+        set -l block (jq -r .block $state)
+        set -l layer (view | jq -r --arg b $block '.windows[].layers[] | select([.blocks[]?.block_id] | index($b)) | .layer_id' | head -1)
+        if test -n "$layer"
+            rex api call -s $REX_SESSION session.close_layer (jq -nc --arg l $layer '{layer_id: $l}') >/dev/null 2>&1
+        end
+        command rm -f $state
+    end
+    command rm -rf $dir
+end
+
+function remind_plan
+    set -l sid (field .session_id)
+    if test -z "$sid"
+        return 0
+    end
+    if start UserPromptSubmit
+        return 0
+    end
+    test -n "$(plan_file $sid)"; or return 0
+    set -l count_file $state_dir/$sid.prompts
+    set -l count 0
+    if test -f $count_file
+        set count (cat $count_file)
+    end
+    set count (math $count + 1)
+    echo $count >$count_file
+    if test (math $count % $reminder_every) -ne 0
+        return 0
+    end
+    jq -n --arg f (plan_file $sid) '{hookSpecificOutput: {hookEventName: "UserPromptSubmit",
+      additionalContext: ("If you made decisions or found things worth keeping, add them to the Notes section of your plan file " + $f + ".")}}'
+end
+
+# Prints the list lines of one section of the plan file.
+function section_lines --argument-names plan name
+    awk -v name="## $name" '/^## /{inside = ($0 == name); next} inside && /^- /' $plan
+end
+
+# Replaces one section's body with the lines in a file, keeping everything else in the plan file.
+function replace_section --argument-names plan name body
+    set -l tmp (mktemp (path dirname $plan)/.section.XXXXXX)
+    awk -v body=$body -v name="## $name" '
+        /^## / {
+            if (inside) { printf "\n" }
+            inside = ($0 == name)
+            print
+            if (inside) {
+                printf "\n"
+                while ((getline line < body) > 0) print line
+            }
+            next
+        }
+        !inside { print }
+    ' $plan >$tmp
+    and command mv $tmp $plan
+    or command rm -f $tmp
+end
+
+# Asks Haiku to fold the last turn into the running summary and checklist, and rewrites the
+# Summary and Checklist sections.
+function summarize_turn
+    set -l sid (field .session_id)
+    set -l transcript (field .transcript_path)
+    if set -q AGENT_PLAN_SUMMARY[1]; or test -z "$sid"; or not test -f "$transcript"; or not in_rex
+        return 0
+    end
+    set -l plan (plan_file $sid)
+    if test -z "$plan"; or not grep -q '^## Summary$' $plan
+        return 0
+    end
+    # One summary per session at a time; a turn that ends while one runs is folded in next time.
+    set -l lock $state_dir/$sid.summary.lock
+    mkdir $lock 2>/dev/null; or return 0
+
+    set -l turn (jq -rs '
+      def text: if type == "string" then . else (map(select(.type == "text") | .text) | join("\n")) end;
+      def prompt: .type == "user" and (.isMeta | not)
+        and ((.message.content | type) == "string" or any(.message.content[]; .type == "text"));
+      (map(prompt) | rindex(true)) as $i
+      | if $i == null then empty else
+          "USER:\n" + (.[$i].message.content | text) + "\n\nASSISTANT:\n"
+          + ([.[$i + 1:][] | select(.type == "assistant") | .message.content | text | select(length > 0)] | join("\n"))
+        end' $transcript 2>/dev/null | string collect)
+    if test (string length -- "$turn") -lt 40
+        rmdir $lock
+        return 0
+    end
+    set -l previous (section_lines $plan Summary | string collect)
+    test -n "$previous"; or set previous '(empty)'
+    set -l checklist (section_lines $plan Checklist | string collect)
+    test -n "$checklist"; or set checklist '(empty)'
+
+    set -l reply (printf 'SUMMARY SO FAR:\n%s\n\nCHECKLIST SO FAR:\n%s\n\nLATEST TURN:\n%s\n' "$previous" "$checklist" (string sub -l 12000 -- "$turn") |
+        env AGENT_PLAN_SUMMARY=1 claude -p --model haiku --no-session-persistence \
+            --settings '{"disableAllHooks": true}' \
+            'Below are the running summary and checklist of a coding session, then its latest turn: what the user asked and what the assistant answered. Rewrite both so they also cover the latest turn. Use only facts stated in the text.
+
+Output exactly this, nothing before or after:
+SUMMARY:
+- at most 5 lines of at most 20 words each: where the work stands, what was decided, what is still open
+CHECKLIST:
+- [x] a task of the session that is done
+- [ ] a task of the session that the assistant still has to do
+- [?] a decision, answer or action the assistant is waiting on from the user
+
+Checklist rules: the concrete tasks of the work, at most 10, each at most 12 words. Keep earlier items unless they no longer apply; tick an item when the text says it is done; mark it [?] while it waits on the user, and [ ] or [x] once that is settled; add new tasks the user asked for or the assistant said it would do. When over 10, drop the oldest done items first. If the session has no concrete tasks, write CHECKLIST: with no items.' \
+            2>>$summary_log)
+    set -l summary
+    set -l items
+    set -l part
+    for line in $reply
+        if string match -q 'SUMMARY:*' -- $line
+            set part summary
+        else if string match -q 'CHECKLIST:*' -- $line
+            set part checklist
+        else if test "$part" = checklist; and string match -qr '^- \[[ xX?]\] .+' -- $line
+            set -a items (string replace -r -- '^- \[X\]' '- [x]' $line)
+        else if test "$part" = summary; and string match -qr '^- .+' -- $line
+            set -a summary $line
+        end
+    end
+    if test (count $summary) -gt 0
+        set -l body (mktemp $state_dir/.body.XXXXXX)
+        printf '%s\n' $summary >$body
+        printf '\n_updated %s_\n' (date '+%H:%M') >>$body
+        replace_section $plan Summary $body
+        printf '%s\n' $items >$body
+        replace_section $plan Checklist $body
+        command rm -f $body
+    end
+    rmdir $lock
+end
+
+if test "$argv[1]" = summarize
+    # Background run started by the Stop hook below.
+    set payload "$AGENT_PLAN_PAYLOAD"
+    summarize_turn
+    exit 0
+end
+
+if test "$argv[1]" != hook
+    echo "usage: agent-plan hook EVENT" >&2
+    exit 64
+end
+set payload (cat | string collect)
+switch "$argv[2]"
+    case SessionStart
+        start SessionStart
+    case SessionEnd
+        finish
+    case UserPromptSubmit
+        remind_plan
+    case Stop
+        # fish cannot background a function, so the summary runs in a detached copy of this script.
+        env AGENT_PLAN_PAYLOAD="$payload" fish (status filename) summarize </dev/null >/dev/null 2>&1 &
+        disown
+end
+exit 0

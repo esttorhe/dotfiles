@@ -203,7 +203,7 @@ Problem-Solving Approach:
 
 When `REX_SESSION` and `REX_BLOCK` are set, you are in a Rex pane and Esteban can watch other panes beside you. Run long-running or watchable commands there instead of in the background:
 
-- Use `rex-run` for dev servers, watch modes, test suites, builds, log tails, Codex or other agent workers, and anything that runs longer than a few seconds: `rex-run --label <short-name> -- <command> <args>`. It opens a visible floating pane over the right of your tab, offset from earlier ones, and your pane keeps focus. Don't use `--split` or `--minimized` unless Esteban asks for them.
+- Use `rex-run` for dev servers, watch modes, test suites, builds, log tails, Codex or other agent workers, subagent or teammate sessions, and anything that runs longer than a few seconds. Always add `--minimized`: `rex-run --minimized --label <short-name> -- <command> <args>`. The pane opens minimized over the right of your tab, offset from earlier ones, and your pane keeps focus; Esteban restores it when he wants to watch. Don't use `--split` unless Esteban asks for it, and leave out `--minimized` only when he asks to see the pane right away.
 - Esteban minimizes floating panes with `C-x m` and restores the latest with `C-x M`. You can do the same for panes you opened: `rex-run --minimize <block_id>` and `rex-run --restore <block_id>`.
 - `rex-run` prints JSON with the new `block_id` and `layer_id`. Read output with `rex capture -s "$REX_SESSION" -b <block_id> --trim | tail -n 100`, wait for a finishing command with `rex wait -s "$REX_SESSION" <block_id> --for 60s --json`, and check its exit with `rex block call -s "$REX_SESSION" -b <block_id> process`.
 - Panes stay open after the command exits so Esteban can read the output. Close the panes you opened (`rex block close -s "$REX_SESSION" <block_id>`) once the work they belong to is done, and never close panes you didn't open.
@@ -261,3 +261,8 @@ Use codegraph for **structural** questions — what calls what, what would break
 
 The MCP server returns "not initialized." Ask the user: *"I notice this project doesn't have CodeGraph initialized. Want me to run `codegraph init -i` to build the index?"*
 <!-- CODEGRAPH_END -->
+
+# Plan file
+
+- When `$AGENT_PLAN_FILE` is set, or a hook names your plan file, that file is this session's plan file, shown to Esteban in a Rex pane. Add decisions, findings and loose ends to its `## Notes` section as you work.
+- Never edit `## Summary` or `## Checklist`: a hook rewrites them after every turn.
