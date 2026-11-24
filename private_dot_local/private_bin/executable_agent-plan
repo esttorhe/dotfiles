@@ -10,12 +10,15 @@
 #   ~/.local/state/agent-plans/<rex tab>/<claude session>.md   plan files
 #   ~/.local/state/agent-plan/tab/<rex tab>.json                {block, session}: the tab's pane
 #   ~/.local/state/agent-plan/<claude session>.pid              the Claude process: pid and start time
+#   ~/.local/state/agent-plans-archive/<day>/<time>-<title>-<claude session>.md
+#                                                               ended plans that have Notes
 #
 # A plan is removed when its Claude ends. Claudes in closed panes never send SessionEnd, so
 # show-plan and SessionStart also sweep away plans whose Claude process is gone.
 
 set -g state_dir $HOME/.local/state/agent-plan
 set -g plan_root $HOME/.local/state/agent-plans
+set -g archive_root $HOME/.local/state/agent-plans-archive
 set -g summary_log $state_dir/summary-errors.log
 # The pane's starting size, as fractions of the window: x, y, width, height. The Rex key
 # resizes it to a fixed column width when shown.
@@ -183,6 +186,16 @@ function start --argument-names event
     return $created
 end
 
+# Copies an ended plan to the archive when the agent wrote anything in its Notes section.
+function archive_plan --argument-names plan
+    set -l notes (awk '/^## /{inside = ($0 == "## Notes"); next} inside && NF' $plan)
+    test (count $notes) -gt 0; or return 0
+    set -l day $archive_root/(date '+%Y-%m-%d')
+    mkdir -p $day
+    set -l title (head -1 $plan | string replace -r '^# ' '' | string replace -ra '[^A-Za-z0-9._-]+' '-')
+    cp $plan $day/(date '+%H%M')-$title-(path basename $plan)
+end
+
 # Removes the Claude session's plan, and closes the tab's pane when no Claude session in
 # the tab is left.
 function end_session --argument-names sid
@@ -190,6 +203,7 @@ function end_session --argument-names sid
     set -l plan (plan_file $sid)
     test -n "$plan"; or return 0
     set -l dir (path dirname $plan)
+    archive_plan $plan
     command rm -f $plan
     set -l left $dir/*.md
     test (count $left) -eq 0; or return 0
