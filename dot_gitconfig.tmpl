@@ -124,13 +124,17 @@
     unracked = red
 
 {{ if .headless -}}
+{{- /* Homebrew's gh first: lookPath alone follows the PATH chezmoi runs with, which can put a
+       mise shim first and change the file between applies. */ -}}
+{{- $gh := joinPath .brew_prefix "bin/gh" -}}
+{{- if not (stat $gh) }}{{ $gh = or (lookPath "gh") "gh" }}{{ end -}}
 # The Keychain stays locked without a GUI login, so GitHub credentials come from gh.
 [credential "https://github.com"]
 	helper =
-	helper = !{{ or (lookPath "gh") "gh" }} auth git-credential
+	helper = !{{ $gh }} auth git-credential
 [credential "https://gist.github.com"]
 	helper =
-	helper = !{{ or (lookPath "gh") "gh" }} auth git-credential
+	helper = !{{ $gh }} auth git-credential
 {{- else -}}
 [credential]
 	helper = osxkeychain
