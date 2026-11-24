@@ -86,7 +86,4 @@ scripts/Brewfile
 .p10k.zsh
 .tmux.conf
 .config/fish/conf.d/ssh-agent.fish
-# Claude Code hooks: wired up by .claude/settings.json, which stays on 1Password machines
-.local/bin/agent-plan
-.local/bin/show-plan
 {{ end -}}
