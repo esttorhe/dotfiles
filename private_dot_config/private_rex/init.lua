@@ -205,6 +205,60 @@ rex.bind(P .. "shift+m", "restore_floating")
 dofile(home .. "/.config/rex/plugins/rex-fzf-url/init.lua").setup{}
 rex.bind(P .. "o", "fzf_url")
 
+-- Hints, like kitty's hints kitten: ~/.config/rex/hints.py
+-- labels the URLs, paths, hashes and IPs on the focused pane's screen in a floating
+-- pane laid over it. A lowercase label copies the text and opens a URL, an
+-- uppercase one types it into the pane, and Tab cycles smart, line and word matches.
+-- The bounds of the pane the action starts from, as fractions of its window: a
+-- tiled pane's rect, or its floating layer's bounds.
+local function pane_bounds(view, block_id)
+  local function find(node)
+    if type(node) ~= "table" then return nil end
+    if node.block_id == block_id and node.rect then return node.rect end
+    for _, child in pairs(node) do
+      local rect = find(child)
+      if rect then return rect end
+    end
+    return nil
+  end
+  for _, window in ipairs(view.windows or {}) do
+    for _, layer in ipairs(window.layers or {}) do
+      local rect = find(layer.layout)
+      if rect then
+        if layer.kind == "floating" then return window.window_id, layer.bounds end
+        return window.window_id, rect
+      end
+    end
+  end
+  return nil
+end
+
+rex.action{
+  name = "hints",
+  title = "Hints: Pick Text on Screen",
+  category = "Panes",
+  keywords = "hints kitty url path hash ip copy open insert",
+  run = function(ctx)
+    if ctx.block_id == nil then error("no focused pane", 0) end
+    local view, err = rex.session.view{}
+    if err ~= nil then error(err, 0) end
+    local window_id, bounds = pane_bounds(view, ctx.block_id)
+    if not window_id then error("the focused pane isn't in this session", 0) end
+    local _, e = rex.session.new_layer{
+      window_id = window_id,
+      bounds = bounds,
+      focus = true,
+      layout = rex.layout.block{
+        flavor = SHELL_FLAVOR,
+        options = { command = { "/usr/bin/python3", home .. "/.config/rex/hints.py", ctx.session_id, ctx.block_id } },
+      },
+    }
+    if e ~= nil then error(e, 0) end
+  end,
+}
+
+rex.bind(P .. "tab", "hints")
+
 -- rex-worktrunk (installed by chezmoi from .chezmoiexternal.toml): fzf pickers to
 -- switch to, create or remove a git worktree of the focused pane's repo, with a
 -- Rex session per worktree. Needs wt, fzf and jq, and Remote Control turned on.
