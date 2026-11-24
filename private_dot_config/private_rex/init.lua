@@ -267,7 +267,9 @@ rex.bind(P .. "tab", "hints")
 -- rex-worktrunk (installed by chezmoi from .chezmoiexternal.toml): fzf pickers to
 -- switch to, create or remove a git worktree of the focused pane's repo, with a
 -- Rex session per worktree. Needs wt, fzf and jq, and Remote Control turned on.
-dofile(home .. "/.config/rex/plugins/rex-worktrunk/init.lua").setup{ base = "@" }
+-- The picker pane runs on the session's host, which can be a remote machine with another
+-- home directory, so the script is found on PATH there as ~/.local/bin/rex-worktrunk.
+dofile(home .. "/.config/rex/plugins/rex-worktrunk/init.lua").setup{ base = "@", script = "rex-worktrunk" }
 rex.bind(P .. "w", "worktree")
 rex.bind(P .. "d", "worktree_remove")
 
