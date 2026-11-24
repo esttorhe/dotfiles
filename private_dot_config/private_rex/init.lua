@@ -250,7 +250,12 @@ rex.action{
       focus = true,
       layout = rex.layout.block{
         flavor = SHELL_FLAVOR,
-        options = { command = { "/usr/bin/python3", home .. "/.config/rex/hints.py", ctx.session_id, ctx.block_id } },
+        -- The pane runs on the session's host, which can be a remote machine with another
+        -- home directory, so the script path is resolved there from its own $HOME.
+        options = { command = {
+          "/bin/sh", "-c", 'exec /usr/bin/python3 "$HOME/.config/rex/hints.py" "$@"', "hints",
+          ctx.session_id, ctx.block_id,
+        } },
       },
     }
     if e ~= nil then error(e, 0) end

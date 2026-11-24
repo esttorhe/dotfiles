@@ -65,6 +65,9 @@ scripts/userscripts
 Library/LaunchAgents
 .config/rex
 .config/rex/**
+# except the hints picker, which Rex runs in panes on this machine
+!.config/rex
+!.config/rex/hints.py
 .local/bin/rex
 .local/bin/rex-resurrect
 .local/share/rex-resurrect
