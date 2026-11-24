@@ -2,8 +2,10 @@
 # ABOUTME: Sourced automatically by fish from conf.d/
 
 {{ if eq .chezmoi.os "darwin" -}}
+{{ if lookPath "trash" -}}
 # macOS: use trash instead of rm for safety
 abbr -a rm trash
+{{- end }}
 
 # macOS: flush DNS cache
 abbr -a flushcache 'sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
@@ -14,7 +16,7 @@ abbr -a update 'brew update && brew upgrade && brew upgrade --cask && brew clean
 # macOS: wg-quick's shebang is `#!/usr/bin/env bash`, so it needs Homebrew's bash 5
 # ahead of Apple's bash 3 on PATH. Pinning PATH per call keeps the fix out of the
 # interactive PATH, where hoisting Homebrew would shadow mise-managed tools.
-abbr -a wg-quick 'sudo env PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" wg-quick'
+abbr -a wg-quick 'sudo env PATH="{{ .brew_prefix }}/bin:/usr/bin:/bin:/usr/sbin:/sbin" wg-quick'
 {{ else if eq .chezmoi.os "linux" -}}
 {{ if eq .chezmoi.osRelease.id "arch" -}}
 abbr -a update 'sudo omarchy-update'

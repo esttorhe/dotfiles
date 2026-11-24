@@ -1,4 +1,4 @@
-{{- if eq .chezmoi.os "darwin" -}}
+{{- if and (eq .chezmoi.os "darwin") (not .headless) -}}
 #!/bin/bash
 # ABOUTME: Links the mise-managed sesh binary into the Homebrew bin directory.
 # ABOUTME: The Raycast sesh extension only searches a fixed PATH, which excludes mise.

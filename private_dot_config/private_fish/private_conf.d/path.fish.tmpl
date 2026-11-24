@@ -7,8 +7,8 @@ fish_add_path -g "$HOME/.bin"
 
 # Homebrew (macOS)
 {{ if eq .chezmoi.os "darwin" -}}
-fish_add_path -g /opt/homebrew/bin
-fish_add_path -g /opt/homebrew/sbin
+fish_add_path -g {{ .brew_prefix }}/bin
+fish_add_path -g {{ .brew_prefix }}/sbin
 {{- end }}
 
 # Linuxbrew (Linux)

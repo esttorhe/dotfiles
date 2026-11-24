@@ -1,4 +1,4 @@
-{{- if eq .chezmoi.os "darwin" -}}
+{{- if and (eq .chezmoi.os "darwin") (not .headless) -}}
 #!/bin/bash
 # ABOUTME: Apply Rex app preferences (solid window, no focus-follows-mouse) on macOS.
 # ABOUTME: chezmoi reruns it whenever this file changes; Rex is restarted so it reads them.

@@ -36,3 +36,54 @@ Library/LaunchAgents/com.esttorhe.multica-reaper.plist
 .local/bin/rex
 Library/LaunchAgents/com.esttorhe.rex-resurrect.plist
 {{ end -}}
+
+{{ if .headless -}}
+# Headless machines (reached only remotely): no GUI apps, no 1Password, no
+# LaunchAgents, and machine-specific files the machine keeps for itself.
+# 1Password-backed and encrypted targets
+.config/age
+.config/1Password
+.claude.json
+.claude/settings.json
+.msgvault
+# ~/.ssh as a whole: the machine keeps its own config, keys and 0700 mode
+.ssh
+.ssh/**
+# GUI apps and window management
+.hammerspoon
+.config/alacritty
+.config/ghostty
+.config/neovide
+.config/wezterm
+.wezterm.lua
+.config/skhd
+.config/yabai
+.config/sesh
+.local/share/standing-desk
+scripts/userscripts
+# LaunchAgents and the Rex app's client-side setup
+Library/LaunchAgents
+.config/rex
+.config/rex/**
+.local/bin/rex
+.local/bin/rex-resurrect
+.local/share/rex-resurrect
+.local/share/multica-reaper
+.openviking
+.config/restic
+# Packages: the machine installs its own tools, so it keeps its own lists
+scripts/Brewfile
+.config/mise
+# zsh and tmux stacks: the shell is fish; zsh only runs non-interactively
+# from agents, through the machine's own ~/.zshenv
+.zshrc
+.zprofile
+.zsh
+.zsh_plugins.txt
+.p10k.zsh
+.tmux.conf
+.config/fish/conf.d/ssh-agent.fish
+# Claude Code hooks: wired up by .claude/settings.json, which stays on 1Password machines
+.local/bin/agent-plan
+.local/bin/show-plan
+{{ end -}}

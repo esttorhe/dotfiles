@@ -1,0 +1,4 @@
+# ABOUTME: Defaults for machine data that .chezmoi.toml.tmpl prompts for.
+# ABOUTME: A machine's own config overrides these, so machines set up earlier need no re-init.
+headless = false
+brew_prefix = "/opt/homebrew"

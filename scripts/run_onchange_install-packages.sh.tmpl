@@ -1,4 +1,4 @@
-{{- if eq .chezmoi.os "darwin" -}}
+{{- if and (eq .chezmoi.os "darwin") (not .headless) -}}
 #!/bin/bash
 # ABOUTME: Installs the Homebrew packages listed in scripts/Brewfile.
 # ABOUTME: The Brewfile hash below re-runs this whenever the package list changes.

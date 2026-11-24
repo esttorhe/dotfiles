@@ -3,6 +3,10 @@
 {{- $opPersonal := promptStringOnce . "op_account_personal" "1Password personal account sign-in address" -}}
 {{- $opWork := promptStringOnce . "op_account_work" "1Password work account sign-in address" -}}
 {{- $litellm := promptStringOnce . "litellm_base_url" "LiteLLM base URL (with /v1)" -}}
+{{- /* A headless machine is one reached only remotely (no GUI session, no 1Password,
+       locked Keychain, LaunchAgents never start). It gets the shell and CLI configs only. */ -}}
+{{- $headless := promptBoolOnce . "headless" "Headless machine, reached only remotely (no GUI or 1Password)" false -}}
+{{- $brewPrefix := promptStringOnce . "brew_prefix" "Homebrew prefix" "/opt/homebrew" -}}
 
 encryption = "age"
 
@@ -12,13 +16,17 @@ encryption = "age"
     op_account_personal = {{ $opPersonal | quote }}
     op_account_work = {{ $opWork | quote }}
     litellm_base_url = {{ $litellm | quote }}
+    headless = {{ $headless }}
+    brew_prefix = {{ $brewPrefix | quote }}
 
 [onepassword]
     prompt = false
 
+{{ if lookPath "diff-so-fancy" -}}
 [diff]
     pager = "diff-so-fancy"
 
+{{ end -}}
 [merge]
     command = "bash"
     args = [

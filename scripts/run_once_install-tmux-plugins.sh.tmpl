@@ -1,3 +1,4 @@
+{{- if not .headless -}}
 #!/bin/bash
 # ABOUTME: Installs TPM (Tmux Plugin Manager) and tmux plugins on first chezmoi apply
 # ABOUTME: Ensures catppuccin and other tmux plugins are available after dotfiles setup
@@ -11,3 +12,4 @@ fi
 
 echo 'Installing tmux plugins...'
 "$TPM_DIR/bin/install_plugins"
+{{- end }}

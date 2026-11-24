@@ -1,4 +1,4 @@
-{{- if eq .chezmoi.os "darwin" -}}
+{{- if and (eq .chezmoi.os "darwin") (not .headless) -}}
 #!/bin/bash
 # ABOUTME: Installs /etc/pam.d/sudo_local so sudo authenticates via Touch ID.
 # ABOUTME: Chains pam_reattach ahead of pam_tid so the prompt works inside tmux.

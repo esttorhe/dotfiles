@@ -1,13 +1,22 @@
 ########################################################################
 
 [user]
+{{- if .headless }}
+  # No 1Password here: the machine signs with its own key, registered on GitHub.
+  signingkey = {{ .chezmoi.homeDir }}/.ssh/id_ed25519_signing.pub
+{{- else }}
   signingkey = ssh-ed25519 {{onepasswordRead "op://Private/GIT_SIGNIN_KEY/password" .op_account_personal }}
+{{- end }}
 	name = Esteban Torres
   email = "{{ .email }}"
 
 [gpg]
   format = ssh
-{{ if eq .chezmoi.os "linux" }}
+{{ if .headless }}
+########################################################################
+[gpg "ssh"]
+  allowedSignersFile = {{ .chezmoi.homeDir }}/.ssh/allowed_signers
+{{ else if eq .chezmoi.os "linux" }}
 ########################################################################
 [gpg "ssh"]
   program = "/opt/1Password/op-ssh-sign"
@@ -38,13 +47,18 @@
   # Absolute path, resolved per machine at apply time, so git launched from a
   # GUI without the shell's PATH still finds nvim.
   editor = {{ or (lookPath "nvim") "nvim" }}
+{{- /* git fails outright when a configured pager is missing, so each is set only where installed. */}}
+{{- if lookPath "delta" }}
   pager = delta
 [interactive]
   diffFilter = delta --color-only
+{{- end }}
+{{- if lookPath "diffnav" }}
 [pager]
   diff = diffnav
   show = diffnav
   log = diffnav
+{{- end }}
 [delta]
   syntax-theme = Dracula
   dark = true
@@ -86,11 +100,13 @@
   textconv = plutil -convert xml1 -o -
 [merge]
     tool = opendiff
+{{- if lookPath "git-lfs" }}
 [filter "lfs"]
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
   required = true
 	process = git-lfs filter-process
+{{- end }}
 
 ########################################################################
 
@@ -107,8 +123,18 @@
     changed = yellow
     unracked = red
 
+{{ if .headless -}}
+# The Keychain stays locked without a GUI login, so GitHub credentials come from gh.
+[credential "https://github.com"]
+	helper =
+	helper = !{{ or (lookPath "gh") "gh" }} auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !{{ or (lookPath "gh") "gh" }} auth git-credential
+{{- else -}}
 [credential]
 	helper = osxkeychain
+{{- end }}
 
 [http]
     # Without this. Git would often have trouble with stupidly large commits (see Twitter for iOS source code).

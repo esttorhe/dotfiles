@@ -1,11 +1,11 @@
-{{- if eq .chezmoi.os "darwin" -}}
+{{- if and (eq .chezmoi.os "darwin") (not .headless) -}}
 #!/bin/bash
 # ABOUTME: Sets fish as the default shell on macOS.
 # ABOUTME: Adds fish to /etc/shells if needed and runs chsh.
 
 set -e
 
-FISH_PATH="/opt/homebrew/bin/fish"
+FISH_PATH="{{ .brew_prefix }}/bin/fish"
 
 # Check if fish is installed
 if [[ ! -x "$FISH_PATH" ]]; then
