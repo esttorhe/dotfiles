@@ -1,0 +1,9 @@
+#!/bin/bash
+# ABOUTME: Installs the pinned claude-powerline that Claude Code's statusline runs, under ~/.local/share/claude-powerline.
+# ABOUTME: A local install keeps each statusline redraw off the npm registry, which `npx ...@latest` hit every time.
+set -euo pipefail
+
+VERSION="1.33.0"
+
+echo "Installing claude-powerline ${VERSION}..."
+npm install --prefix "$HOME/.local/share/claude-powerline" --no-audit --no-fund "@owloops/claude-powerline@${VERSION}"
