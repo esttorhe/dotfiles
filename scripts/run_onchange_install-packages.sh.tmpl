@@ -1,10 +1,23 @@
-{{- if and (eq .chezmoi.os "darwin") (not .headless) -}}
+{{- if eq .chezmoi.os "darwin" -}}
 #!/bin/bash
-# ABOUTME: Installs the Homebrew packages listed in scripts/Brewfile.
+# ABOUTME: Installs the Homebrew packages listed in scripts/Brewfile (headless machines get only taps and formulae).
 # ABOUTME: The Brewfile hash below re-runs this whenever the package list changes.
 
 # Brewfile hash: {{ include "scripts/Brewfile" | sha256sum }}
 
+# The Brewfile is piped in from the source directory, because chezmoi ignores scripts/Brewfile and never writes it
+# to the home directory. brew comes from brew_prefix, because another user's Homebrew can be first on PATH.
+{{- if .headless }}
+# Casks, Mac App Store apps and VS Code extensions need a GUI login, so headless machines skip them.
+echo 'Installing Homebrew formulae...'
+{{ .brew_prefix }}/bin/brew bundle install --file=- <<'BREWFILE'
+{{ range splitList "\n" (include "scripts/Brewfile") }}{{ if regexMatch "^(tap|brew) " . }}{{ . }}
+{{ end }}{{ end -}}
+BREWFILE
+{{ else }}
 echo 'Installing Homebrew packages...'
-brew bundle install
+{{ .brew_prefix }}/bin/brew bundle install --file=- <<'BREWFILE'
+{{ include "scripts/Brewfile" -}}
+BREWFILE
+{{ end }}
 {{- end -}}

@@ -202,7 +202,9 @@ rex.bind(P .. "shift+m", "restore_floating")
 -- rex-fzf-url (installed by chezmoi from .chezmoiexternal.toml): fuzzy-pick a URL
 -- from the focused pane's scrollback in a floating fzf pane. Enter opens it,
 -- Ctrl-Y copies it, Tab selects several. Needs fzf on the login shell's PATH.
-dofile(home .. "/.config/rex/plugins/rex-fzf-url/init.lua").setup{}
+-- The popup runs on the session's host, which can be a remote machine with another
+-- home directory, so pane_dir names the plugin's folder from that host's home.
+dofile(home .. "/.config/rex/plugins/rex-fzf-url/init.lua").setup{ pane_dir = "~/.config/rex/plugins/rex-fzf-url" }
 rex.bind(P .. "o", "fzf_url")
 
 -- Hints, like kitty's hints kitten: ~/.config/rex/hints.py

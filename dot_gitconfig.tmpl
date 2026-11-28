@@ -135,6 +135,10 @@
 [credential "https://gist.github.com"]
 	helper =
 	helper = !{{ $gh }} auth git-credential
+# No SSH key for GitHub here, so SSH remotes go over HTTPS and use the gh credentials above.
+[url "https://github.com/"]
+	insteadOf = git@github.com:
+	insteadOf = ssh://git@github.com/
 {{- else -}}
 [credential]
 	helper = osxkeychain
