@@ -12,7 +12,7 @@
 zsh/
 git/
 xresources/
-home_infra.md
+home_infra.md.age
 
 {{ if ne .chezmoi.os "linux" -}}
 # Only install on Linux
