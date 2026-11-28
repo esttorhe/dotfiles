@@ -261,8 +261,3 @@ Use codegraph for **structural** questions — what calls what, what would break
 
 The MCP server returns "not initialized." Ask the user: *"I notice this project doesn't have CodeGraph initialized. Want me to run `codegraph init -i` to build the index?"*
 <!-- CODEGRAPH_END -->
-
-# Plan file
-
-- When `$AGENT_PLAN_FILE` is set, or a hook names your plan file, that file is this session's plan file, shown to Esteban in a Rex pane. Add decisions, findings and loose ends to its `## Notes` section as you work.
-- Never edit `## Summary` or `## Checklist`: a hook rewrites them after every turn.
