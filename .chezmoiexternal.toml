@@ -2,10 +2,11 @@
 # ABOUTME: Each is pinned to a reviewed commit, so upstream changes never arrive unread.
 
 # rex-fzf-url: fuzzy-pick a URL from a Rex pane's scrollback to open or copy (loaded from Rex's init.lua).
-# Reviewed at this commit; to update, read the new diff, then change the commit below.
+# From the esttorhe fork, which adds pane_dir for popups on remote Rex hosts, until devert/rex-fzf-url
+# takes that change. Reviewed at this commit; to update, read the new diff, then change the commit below.
 [".config/rex/plugins/rex-fzf-url"]
     type = "archive"
-    url = "https://github.com/devert/rex-fzf-url/archive/4f47c197ef6aaa63e4a9f5c73aa7a8474604ce0a.tar.gz"
+    url = "https://github.com/esttorhe/rex-fzf-url/archive/aecbdd43cc8b7cc3c97e1cda953dd9fbbb2e1c2a.tar.gz"
     exact = true
     stripComponents = 1
     exclude = ["*/demo", "*/demo/**", "*/docs", "*/docs/**", "*/test", "*/test/**"]
