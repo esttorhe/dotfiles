@@ -28,3 +28,14 @@
     checksum.sha256 = "83b0ba5ae31086b675fb3ba50644bda075a13bebabe46dc5f7543952bc41ae46"
     executable = true
 {{- end }}
+
+# plannotator: plan review and the agent Inbox (`plannotator inbox`), used by the plannotator@plannotator
+# Claude Code plugin, whose hooks call this binary. Pinned to a release and its checksum; update by
+# changing both here, not with the Inbox's own Update button, or chezmoi reverts it on the next apply.
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+[".local/bin/plannotator"]
+    type = "file"
+    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.5/plannotator-darwin-arm64"
+    checksum.sha256 = "417f28bccce938c7542665e7224f6b44c8441ae0143d20c94280086104aa0e21"
+    executable = true
+{{- end }}
