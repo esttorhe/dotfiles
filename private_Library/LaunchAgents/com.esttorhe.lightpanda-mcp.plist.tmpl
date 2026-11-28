@@ -1,0 +1,29 @@
+<!-- ABOUTME: Run one shared Lightpanda MCP server over HTTP on localhost:8932 for every Claude session. -->
+<!-- ABOUTME: Each connected client gets its own browsing session; launchd restarts the server if it exits. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.esttorhe.lightpanda-mcp</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ .chezmoi.homeDir }}/.local/bin/lightpanda</string>
+        <string>mcp</string>
+        <string>--port</string>
+        <string>8932</string>
+        <string>--http-session-timeout</string>
+        <string>3600</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key><string>{{ .chezmoi.homeDir }}</string>
+        <key>PATH</key><string>{{ .chezmoi.homeDir }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>WorkingDirectory</key><string>{{ .chezmoi.homeDir }}</string>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>30</integer>
+    <key>ProcessType</key><string>Background</string>
+    <key>StandardOutPath</key><string>{{ .chezmoi.homeDir }}/Library/Logs/lightpanda-mcp/launchd.stdout.log</string>
+    <key>StandardErrorPath</key><string>{{ .chezmoi.homeDir }}/Library/Logs/lightpanda-mcp/launchd.stderr.log</string>
+</dict>
+</plist>

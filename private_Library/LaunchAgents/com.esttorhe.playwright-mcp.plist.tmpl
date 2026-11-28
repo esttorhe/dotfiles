@@ -1,0 +1,30 @@
+<!-- ABOUTME: Run one shared Playwright MCP server over HTTP on localhost:8931 for every Claude session. -->
+<!-- ABOUTME: Each connected client gets its own browser context; launchd restarts the server if it exits. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.esttorhe.playwright-mcp</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ .chezmoi.homeDir }}/.local/share/mise/shims/npx</string>
+        <string>-y</string>
+        <string>@playwright/mcp@latest</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8931</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key><string>{{ .chezmoi.homeDir }}</string>
+        <key>PATH</key><string>{{ .chezmoi.homeDir }}/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>WorkingDirectory</key><string>{{ .chezmoi.homeDir }}</string>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>30</integer>
+    <key>ProcessType</key><string>Background</string>
+    <key>StandardOutPath</key><string>{{ .chezmoi.homeDir }}/Library/Logs/playwright-mcp/launchd.stdout.log</string>
+    <key>StandardErrorPath</key><string>{{ .chezmoi.homeDir }}/Library/Logs/playwright-mcp/launchd.stderr.log</string>
+</dict>
+</plist>
