@@ -6,6 +6,12 @@
 {{- /* A headless machine is one reached only remotely (no GUI session, no 1Password,
        locked Keychain, LaunchAgents never start). It gets the shell and CLI configs only. */ -}}
 {{- $headless := promptBoolOnce . "headless" "Headless machine, reached only remotely (no GUI or 1Password)" false -}}
+{{- /* A headless machine can still hold the age key, copied by hand to ~/.config/age/key.txt,
+       since 1Password cannot place it there. It then gets the encrypted work files too. */ -}}
+{{- $headlessSecrets := false -}}
+{{- if $headless -}}
+{{-   $headlessSecrets = promptBoolOnce . "headless_secrets" "Age key copied to ~/.config/age/key.txt (turns on the encrypted work files)" false -}}
+{{- end -}}
 {{- $brewPrefix := promptStringOnce . "brew_prefix" "Homebrew prefix" "/opt/homebrew" -}}
 
 encryption = "age"
@@ -17,6 +23,7 @@ encryption = "age"
     op_account_work = {{ $opWork | quote }}
     litellm_base_url = {{ $litellm | quote }}
     headless = {{ $headless }}
+    headless_secrets = {{ $headlessSecrets }}
     brew_prefix = {{ $brewPrefix | quote }}
 
 [onepassword]
