@@ -41,6 +41,11 @@ Library/LaunchAgents/com.esttorhe.rex-resurrect.plist
 .config/1Password
 .claude.json
 .claude/settings.json
+.claude/routines/claw-weekly.md
+.config/atuin/config.toml
+.config/fish/functions/gcloud.fish
+.config/fish/functions/peec_pam_request.fish
+.local/bin/claw-weekly
 .msgvault
 # ~/.ssh as a whole: the machine keeps its own config, keys and 0700 mode
 .ssh
