@@ -193,7 +193,29 @@ rex.action{
   end,
 }
 
+-- The focused pane's branch or worktree against the repo's default branch, in diffnav:
+-- everything since the branch left it, uncommitted changes included. The default
+-- branch is origin/HEAD when the clone knows it, else main. diffnav comes from mise,
+-- and this non-interactive shell never activates mise, so its shims go on PATH here.
+local DIFF_TO_MAIN = [[
+PATH="$HOME/.local/share/mise/shims:$PATH"
+git rev-parse --git-dir >/dev/null 2>&1 || { echo "Not a git repository: $PWD"; read -r _; exit 1; }
+base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD) || base=main
+fork=$(git merge-base "$base" HEAD) || { echo "No common history with $base"; read -r _; exit 1; }
+if git diff --quiet "$fork"; then echo "No changes against $base"; read -r _; exit 0; fi
+git diff "$fork" | diffnav
+]]
+
+rex.action{
+  name = "popup_diff_main",
+  title = "Diff Against Main (floating)",
+  category = "Panes",
+  keywords = "diff diffnav branch worktree main review",
+  run = function() popup({ "/bin/sh", "-c", DIFF_TO_MAIN }) end,
+}
+
 rex.bind(P .. "g", "popup_lazygit")
+rex.bind(P .. "d", "popup_diff_main")
 rex.bind(P .. "f", "popup_shell")
 rex.bind(P .. "shift+f", "toggle_float")
 rex.bind(P .. "m", "pane.minimize_floating")
@@ -273,4 +295,4 @@ rex.bind(P .. "tab", "hints")
 -- home directory, so the script is found on PATH there as ~/.local/bin/rex-worktrunk.
 dofile(home .. "/.config/rex/plugins/rex-worktrunk/init.lua").setup{ base = "@", script = "rex-worktrunk" }
 rex.bind(P .. "w", "worktree")
-rex.bind(P .. "d", "worktree_remove")
+rex.bind(P .. "shift+d", "worktree_remove")
