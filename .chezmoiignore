@@ -41,10 +41,11 @@ Library/LaunchAgents/com.esttorhe.rex-resurrect.plist
 .config/1Password
 .claude/routines/claw-weekly.md
 .local/bin/claw-weekly
-{{ if not (and (hasKey . "headless_secrets") .headless_secrets) -}}
-# Encrypted work files, which a headless machine gets once it holds the age key
+# Claude Code's own state and settings: the laptop's copies hold its account and its /Users paths
 .claude.json
 .claude/settings.json
+{{ if not (and (hasKey . "headless_secrets") .headless_secrets) -}}
+# Encrypted work files, which a headless machine gets once it holds the age key
 .config/atuin/config.toml
 .config/fish/functions/gcloud.fish
 .config/fish/functions/peec_pam_request.fish
