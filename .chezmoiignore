@@ -17,6 +17,7 @@ home_infra.md.age
 {{ if ne .chezmoi.os "linux" -}}
 # Only install on Linux
 .config/hypr
+.config/systemd
 .local/share/omarchy
 {{ end -}}
 

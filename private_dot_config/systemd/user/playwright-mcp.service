@@ -1,0 +1,13 @@
+# ABOUTME: Runs the Playwright MCP server over HTTP on 127.0.0.1:8931 for Claude Code sessions on Linux.
+# ABOUTME: The Linux counterpart of the com.esttorhe.playwright-mcp LaunchAgent, driving Debian's headless Chromium.
+[Unit]
+Description=Playwright MCP server
+
+[Service]
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/share/mise/shims/npx -y @playwright/mcp@latest --host 127.0.0.1 --port 8931 --headless --browser chromium --executable-path /usr/bin/chromium
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
