@@ -28,6 +28,12 @@
     url = "https://github.com/lightpanda-io/browser/releases/download/1.0.4/lightpanda-aarch64-macos"
     checksum.sha256 = "83b0ba5ae31086b675fb3ba50644bda075a13bebabe46dc5f7543952bc41ae46"
     executable = true
+{{- else if and (eq .chezmoi.os "linux") (eq .chezmoi.arch "arm64") }}
+[".local/bin/lightpanda"]
+    type = "file"
+    url = "https://github.com/lightpanda-io/browser/releases/download/1.0.4/lightpanda-aarch64-linux"
+    checksum.sha256 = "f021d49a0b66d07bf2633f8e00870b9075293516f872695b0ca4aeb5848b6ea8"
+    executable = true
 {{- end }}
 
 # plannotator: plan review and the agent Inbox (`plannotator inbox`), used by the plannotator@plannotator
@@ -39,6 +45,12 @@
     url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.8/plannotator-darwin-arm64"
     checksum.sha256 = "8e0751c239829e6f0f1d8b5691a8cdd8a98fa6c2460a8df6cc0b57b7c0e609a6"
     executable = true
+{{- else if and (eq .chezmoi.os "linux") (eq .chezmoi.arch "arm64") }}
+[".local/bin/plannotator"]
+    type = "file"
+    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.8/plannotator-linux-arm64"
+    checksum.sha256 = "28a7fc2c1deea120c3a50e2e6f839a43fc166ee5f1f61d1e2b373c139a64fb1e"
+    executable = true
 {{- end }}
 
 # git-coworktree: `git coworktree add` is `git worktree add` with copy-on-write checkouts on APFS, so a
@@ -49,6 +61,13 @@
     type = "archive-file"
     url = "https://github.com/dwisiswant0/git-coworktree/releases/download/v0.1.0/git-coworktree_0.1.0_darwin_arm64.tar.gz"
     checksum.sha256 = "5720c62bb3f194fe623046c256cfdeb431b9df904ec95a361f69a3b2ca84d9c6"
+    path = "git-coworktree"
+    executable = true
+{{- else if and (eq .chezmoi.os "linux") (eq .chezmoi.arch "arm64") }}
+[".local/bin/git-coworktree"]
+    type = "archive-file"
+    url = "https://github.com/dwisiswant0/git-coworktree/releases/download/v0.1.0/git-coworktree_0.1.0_linux_arm64.tar.gz"
+    checksum.sha256 = "2e0ab3cbc3e8eaa3dd6a1b383bb8016d52b2fe9f7801c91bcc1fb9206dc39067"
     path = "git-coworktree"
     executable = true
 {{- end }}
