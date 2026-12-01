@@ -175,6 +175,10 @@ Remember: Quality tools are guardrails that help you, not barriers that block yo
 # Other things
 
 - timeout and gtimeout are not installed, do not try and use them
+- Create git worktrees with `git coworktree add` instead of `git worktree add`. It takes the same options and prints the
+  same output, and on APFS the new worktree shares disk blocks with the repository. It also places the ignored files
+  that `.worktreeinclude` lists (such as `.env`); for a worktree made another way, run `git coworktree include <path>`.
+  Don't create a worktree for a question or a change that fits in the current checkout, and never pass `--force`.
 - When searching or modifying code, you must use ast-grep (sg). Do not use grep, ripgrep, ag, sed, or regex-only tools.
   ast-grep is required because it matches against the abstract syntax tree (AST) and allows safe, language-aware queries and rewrites.
 - Always prefer sg for code analysis, queries, or refactoring tasks.
