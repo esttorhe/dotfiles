@@ -40,3 +40,25 @@
     checksum.sha256 = "8e0751c239829e6f0f1d8b5691a8cdd8a98fa6c2460a8df6cc0b57b7c0e609a6"
     executable = true
 {{- end }}
+
+# git-coworktree: `git coworktree add` is `git worktree add` with copy-on-write checkouts on APFS, so a
+# new worktree shares disk blocks with its repository. Pinned to a release and its checksum (the
+# archive's build provenance checked with `gh attestation verify`); update by changing both here.
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+[".local/bin/git-coworktree"]
+    type = "archive-file"
+    url = "https://github.com/dwisiswant0/git-coworktree/releases/download/v0.1.0/git-coworktree_0.1.0_darwin_arm64.tar.gz"
+    checksum.sha256 = "5720c62bb3f194fe623046c256cfdeb431b9df904ec95a361f69a3b2ca84d9c6"
+    path = "git-coworktree"
+    executable = true
+{{- end }}
+
+# git-coworktree's Claude Code adapter: the WorktreeCreate / WorktreeRemove hook scripts that global
+# settings.json points at, plus worktree-cleanup.sh for subagent worktrees Claude Code leaves behind.
+# At the commit of the v0.1.0 tag above; to update, read the new diff, then change the commit below.
+[".local/share/git-coworktree"]
+    type = "archive"
+    url = "https://github.com/dwisiswant0/git-coworktree/archive/0e6c0234ad7cb14b69d1f35e4ed1c0a6a2a0b771.tar.gz"
+    exact = true
+    stripComponents = 1
+    include = ["*/contrib", "*/contrib/claude-code", "*/contrib/claude-code/*.sh", "*/contrib/claude-code/README.md", "*/LICENSE"]
