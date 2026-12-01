@@ -36,7 +36,7 @@
 {{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
 [".local/bin/plannotator"]
     type = "file"
-    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.5/plannotator-darwin-arm64"
-    checksum.sha256 = "417f28bccce938c7542665e7224f6b44c8441ae0143d20c94280086104aa0e21"
+    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.8/plannotator-darwin-arm64"
+    checksum.sha256 = "8e0751c239829e6f0f1d8b5691a8cdd8a98fa6c2460a8df6cc0b57b7c0e609a6"
     executable = true
 {{- end }}
