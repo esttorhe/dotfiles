@@ -62,11 +62,9 @@ Library/LaunchAgents/com.esttorhe.rex-resurrect.plist
 .config/sesh
 .local/share/standing-desk
 scripts/userscripts
-# LaunchAgents
+# LaunchAgents (rex-resurrect itself still installs; a headless Mac schedules it from cron)
 Library/LaunchAgents
 .local/bin/rex
-.local/bin/rex-resurrect
-.local/share/rex-resurrect
 .openviking
 .config/restic
 # Packages: the machine installs its own tools, so it keeps its own lists
