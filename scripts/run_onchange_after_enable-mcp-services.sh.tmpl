@@ -1,0 +1,13 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/bin/bash
+# ABOUTME: Starts the lightpanda and Playwright MCP servers as systemd user services on Linux.
+# ABOUTME: chezmoi reruns it whenever a unit file changes, so a changed unit is reloaded and restarted.
+
+# lightpanda-mcp.service hash: {{ include "private_dot_config/systemd/user/lightpanda-mcp.service" | sha256sum }}
+# playwright-mcp.service hash: {{ include "private_dot_config/systemd/user/playwright-mcp.service" | sha256sum }}
+
+set -e
+systemctl --user daemon-reload
+systemctl --user enable lightpanda-mcp.service playwright-mcp.service
+systemctl --user restart lightpanda-mcp.service playwright-mcp.service
+{{- end }}

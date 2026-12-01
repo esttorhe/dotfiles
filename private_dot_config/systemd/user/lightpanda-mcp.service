@@ -1,0 +1,12 @@
+# ABOUTME: Runs lightpanda's MCP server over HTTP on 127.0.0.1:8932 for Claude Code sessions on Linux.
+# ABOUTME: The Linux counterpart of the com.esttorhe.lightpanda-mcp LaunchAgent, with the same port and timeout.
+[Unit]
+Description=lightpanda MCP server
+
+[Service]
+ExecStart=%h/.local/bin/lightpanda mcp --port 8932 --http-session-timeout 3600
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
