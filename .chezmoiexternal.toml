@@ -42,14 +42,14 @@
 {{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
 [".local/bin/plannotator"]
     type = "file"
-    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.8/plannotator-darwin-arm64"
-    checksum.sha256 = "8e0751c239829e6f0f1d8b5691a8cdd8a98fa6c2460a8df6cc0b57b7c0e609a6"
+    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.17/plannotator-darwin-arm64"
+    checksum.sha256 = "eee40400636e23294f41eb12c5dce7ff9fa1500ed1d668f4c046830458e28e32"
     executable = true
 {{- else if and (eq .chezmoi.os "linux") (eq .chezmoi.arch "arm64") }}
 [".local/bin/plannotator"]
     type = "file"
-    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.8/plannotator-linux-arm64"
-    checksum.sha256 = "28a7fc2c1deea120c3a50e2e6f839a43fc166ee5f1f61d1e2b373c139a64fb1e"
+    url = "https://github.com/backnotprop/plannotator/releases/download/v0.29.17/plannotator-linux-arm64"
+    checksum.sha256 = "7c5a106397c31312987f85234265b7975f57d19e7c48633faeb90e275595297e"
     executable = true
 {{- end }}
 
