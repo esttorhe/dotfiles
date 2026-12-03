@@ -22,3 +22,5 @@ DerivedData
 
 ### Clipster history
 $HOME/.local/share/clipster/history
+
+**/.claude/settings.local.json
