@@ -10,7 +10,7 @@ set -e
 was_running=false
 if pgrep -x Rex > /dev/null; then
     was_running=true
-    osascript -e 'quit app "Rex Beta"'
+    osascript -e 'quit app "Rex"'
     for _ in $(seq 1 20); do
         pgrep -x Rex > /dev/null || break
         sleep 0.5
@@ -25,6 +25,6 @@ defaults write com.superlogical.rex Workspace.focusFollowsMouse -bool false
 defaults write com.superlogical.rex rex.client.remoteControl -bool true
 
 if [[ "$was_running" == true ]]; then
-    open -a "Rex Beta"
+    open -a "Rex"
 fi
 {{- end -}}
